@@ -1338,6 +1338,7 @@
                 title: "A Máscara da Vingança — Parte 2",
                 category: "HQs",
                 folder: "mascara-vol1",
+                hidden: true, // oculta até a HQ ficar pronta: remova esta linha para publicar
                 sourceType: "gdrive",
                 url: "https://drive.google.com/file/d/1cgn_yEHPC69E75kBXEoA-bt5CHPNp3i5/view?usp=sharing",
                 thumbnail: "https://drive.google.com/thumbnail?id=1cgn_yEHPC69E75kBXEoA-bt5CHPNp3i5&sz=w800",
@@ -1492,7 +1493,7 @@
         let lockedUntil = 0;
 
         function getCatalog() {
-            return customItems.concat(defaultCatalog);
+            return customItems.concat(defaultCatalog).filter(item => !item.hidden);
         }
 
         function saveCustomItems() {
