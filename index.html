@@ -1513,11 +1513,12 @@
             const secTitle = document.getElementById("sectionTitle");
             if (secTitle) secTitle.textContent = f.title;
             renderCatalog();
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            const head = document.querySelector(".section-header");
+            if (head) head.scrollIntoView({ behavior: "smooth", block: "start" });
         }
 
         function closeFolderView() {
-            switchTab("HQs");
+            switchTab(currentTab);
         }
 
         function switchTab(tab) {
@@ -1560,14 +1561,14 @@
             else if (!query) filtered = filtered.filter(i => !i.folder);
 
             const folders = openFolder ? [] : catalogFolders.filter(f =>
-                f.category === currentTab && (!query || f.title.toLowerCase().includes(query)));
+                (currentTab === "todos" || f.category === currentTab) && (!query || f.title.toLowerCase().includes(query)));
 
             const total = filtered.length + folders.length;
             const countEl = document.getElementById("sectionCount");
             if (countEl) countEl.textContent = total + (total === 1 ? " obra" : " obras");
 
             const backHTML = openFolder
-                ? `<div style="grid-column: 1/-1;"><button class="btn-secondary" onclick="closeFolderView()">&larr; Voltar para HQs</button></div>`
+                ? `<div style="grid-column: 1/-1;"><button class="btn-secondary" onclick="closeFolderView()">&larr; ${currentTab === "todos" ? "Voltar ao Início" : "Voltar para HQs"}</button></div>`
                 : "";
 
             const folderHTML = folders.map(f => {
