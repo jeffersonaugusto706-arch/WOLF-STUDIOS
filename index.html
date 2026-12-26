@@ -1669,6 +1669,7 @@
                 id: "hq-dw-skorm",
                 title: "Doctor Who: A Extinção Skorm",
                 category: "HQs",
+                folder: "doctor-who-hqs",
                 sourceType: "gdrive",
                 url: "https://drive.google.com/file/d/1MNOY87hM2jTRGI96DqBpuooe-hhmuwOz/view?usp=sharing",
                 thumbnail: "https://drive.google.com/thumbnail?id=1MNOY87hM2jTRGI96DqBpuooe-hhmuwOz&sz=w800",
@@ -1679,6 +1680,7 @@
                 id: "hq-dw-novo-capitulo",
                 title: "Doctor Who: Um Novo Capítulo Se Inicia",
                 category: "HQs",
+                folder: "doctor-who-hqs",
                 sourceType: "gdrive",
                 url: "https://drive.google.com/file/d/1DLtLS1P6fnBLIWJNsr2Ss1AjhHxC_AHa/view?usp=sharing",
                 thumbnail: "https://drive.google.com/thumbnail?id=1DLtLS1P6fnBLIWJNsr2Ss1AjhHxC_AHa&sz=w800",
@@ -1689,6 +1691,7 @@
                 id: "hq-dw-em-busca-da-verdade",
                 title: "Doctor Who: Em Busca da Verdade",
                 category: "HQs",
+                folder: "doctor-who-hqs",
                 sourceType: "gdrive",
                 url: "https://drive.google.com/file/d/1ovwgBoSG4HNzJhplx-F1XQjqTDoYOKB0/view?usp=sharing",
                 thumbnail: "https://drive.google.com/thumbnail?id=1ovwgBoSG4HNzJhplx-F1XQjqTDoYOKB0&sz=w800",
@@ -1705,6 +1708,13 @@
                 category: "HQs",
                 cover: "mascara-vol1",
                 description: "Todas as edições do Vol.1 de A Máscara da Vingança."
+            },
+            {
+                id: "doctor-who-hqs",
+                title: "Doctor Who HQs",
+                category: "HQs",
+                thumbnail: "https://drive.google.com/thumbnail?id=1MNOY87hM2jTRGI96DqBpuooe-hhmuwOz&sz=w800",
+                description: ""
             }
         ];
         let openFolder = null;
@@ -1913,7 +1923,7 @@
                         <div class="card-body">
                             <div>
                                 <h4 class="card-title">${esc(f.title)}</h4>
-                                <p class="card-desc">${esc(f.description)}</p>
+                                ${f.description ? `<p class="card-desc">${esc(f.description)}</p>` : ""}
                             </div>
                             <div class="card-footer">
                                 <span>${count} ${count === 1 ? "edição" : "edições"} <span class="views" data-views="pasta-${esc(f.id)}"></span></span>
