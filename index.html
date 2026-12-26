@@ -560,6 +560,21 @@
             background: #1a1a22;
         }
 
+        .hq-stage { position: relative; width: 100%; border-radius: 6px; overflow: hidden; background: #1a1a22; }
+        .hq-stage .hq-pdf-frame { display: block; }
+        .hq-popblock { position: absolute; top: 0; right: 0; width: 72px; height: 60px; z-index: 2; background: transparent; }
+        .hq-fs-btn {
+            position: absolute; z-index: 3; left: 10px; bottom: 12px;
+            padding: 0.5rem 0.95rem; border-radius: 999px;
+            border: 1px solid var(--border-gold); background: rgba(0, 0, 0, 0.78); color: var(--text-primary);
+            font-size: 0.8rem; font-weight: 600; letter-spacing: 0.5px; cursor: pointer;
+            backdrop-filter: blur(6px); transition: background 0.2s, color 0.2s;
+        }
+        .hq-fs-btn:hover { background: var(--accent-red); color: #07070a; }
+        .hq-stage:fullscreen, .hq-stage.fs-fake { border-radius: 0; background: #000; }
+        .hq-stage.fs-fake { position: fixed; inset: 0; z-index: 100000; }
+        .hq-stage:fullscreen .hq-pdf-frame, .hq-stage.fs-fake .hq-pdf-frame { height: 100vh; height: 100dvh; border-radius: 0; }
+
         .hq-controls {
             display: flex;
             align-items: center;
@@ -2267,6 +2282,35 @@
             }
         }
 
+        // ---------- leitura das HQs em tela cheia, sem sair do site ----------
+        function setupHqFullscreen() {
+            const stage = document.getElementById("hqStage");
+            const btn = document.getElementById("hqFsBtn");
+            if (!stage || !btn) return;
+            const isFull = () => document.fullscreenElement === stage || document.webkitFullscreenElement === stage || stage.classList.contains("fs-fake");
+            const label = () => { btn.innerHTML = isFull() ? "&#10005; Sair da tela cheia" : "&#9974; Tela cheia"; };
+            btn.onclick = function () {
+                if (isFull()) {
+                    stage.classList.remove("fs-fake");
+                    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+                    else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+                    label();
+                    return;
+                }
+                const req = stage.requestFullscreen || stage.webkitRequestFullscreen;
+                if (req) {
+                    try {
+                        const r = req.call(stage);
+                        if (r && r.catch) r.catch(function () { stage.classList.add("fs-fake"); label(); });
+                    } catch (e) { stage.classList.add("fs-fake"); }
+                } else {
+                    stage.classList.add("fs-fake");
+                }
+                label();
+            };
+            ["fullscreenchange", "webkitfullscreenchange"].forEach(function (ev) { stage.addEventListener(ev, label); });
+        }
+
         // ---------- janela de conteúdo ----------
         function openMedia(id) {
             const item = getCatalog().find(i => i.id === id);
@@ -2290,10 +2334,14 @@
             if (item.category === "HQs" && item.sourceType === "gdrive") {
                 const embedUrl = convertDriveUrl(item.url);
                 body.innerHTML = `
-                    <iframe class="hq-pdf-frame" src="${esc(embedUrl)}" allow="autoplay"></iframe>
+                    <div class="hq-stage" id="hqStage">
+                        <iframe class="hq-pdf-frame" src="${esc(embedUrl)}" allow="autoplay; fullscreen" allowfullscreen></iframe>
+                        <div class="hq-popblock" aria-hidden="true"></div>
+                        <button type="button" class="hq-fs-btn" id="hqFsBtn">&#9974; Tela cheia</button>
+                    </div>
                     <p class="modal-note">${desc}</p>
-                    <p class="modal-extra">Não carregou? <a href="${esc(rawUrl)}" target="_blank" rel="noopener noreferrer">Abrir no Google Drive &rarr;</a></p>
                 `;
+                setupHqFullscreen();
             } else if (item.category === "HQs" && item.sourceType === "globalcomics") {
                 body.innerHTML = `
                     <div style="text-align: center; padding: 2rem 1rem;">
