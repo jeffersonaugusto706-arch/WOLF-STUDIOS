@@ -561,8 +561,9 @@
         }
 
         .hq-stage { position: relative; width: 100%; border-radius: 6px; overflow: hidden; background: #1a1a22; }
-        .hq-stage .hq-pdf-frame { display: block; }
-        .hq-popblock { position: absolute; top: 0; right: 0; width: 72px; height: 60px; z-index: 2; background: transparent; }
+        /* a barra de cima do visualizador do Google (com a setinha de "abrir em nova janela") fica cortada fora da área visível */
+        .hq-stage { height: 76vh; }
+        .hq-stage .hq-pdf-frame { display: block; height: calc(100% + 64px); margin-top: -64px; }
         .hq-fs-btn {
             position: absolute; z-index: 3; left: 10px; bottom: 12px;
             padding: 0.5rem 0.95rem; border-radius: 999px;
@@ -573,7 +574,8 @@
         .hq-fs-btn:hover { background: var(--accent-red); color: #07070a; }
         .hq-stage:fullscreen, .hq-stage.fs-fake { border-radius: 0; background: #000; }
         .hq-stage.fs-fake { position: fixed; inset: 0; z-index: 100000; }
-        .hq-stage:fullscreen .hq-pdf-frame, .hq-stage.fs-fake .hq-pdf-frame { height: 100vh; height: 100dvh; border-radius: 0; }
+        .hq-stage:fullscreen, .hq-stage.fs-fake { height: 100vh; height: 100dvh; }
+        .hq-stage:fullscreen .hq-pdf-frame, .hq-stage.fs-fake .hq-pdf-frame { border-radius: 0; }
 
         .hq-controls {
             display: flex;
@@ -2336,7 +2338,6 @@
                 body.innerHTML = `
                     <div class="hq-stage" id="hqStage">
                         <iframe class="hq-pdf-frame" src="${esc(embedUrl)}" allow="autoplay; fullscreen" allowfullscreen></iframe>
-                        <div class="hq-popblock" aria-hidden="true"></div>
                         <button type="button" class="hq-fs-btn" id="hqFsBtn">&#9974; Tela cheia</button>
                     </div>
                     <p class="modal-note">${desc}</p>
