@@ -577,6 +577,9 @@
         .hq-stage:fullscreen, .hq-stage.fs-fake { height: 100vh; height: 100dvh; }
         .hq-stage:fullscreen .hq-pdf-frame, .hq-stage.fs-fake .hq-pdf-frame { border-radius: 0; }
 
+        .hq-scroll-list { max-height: 76vh; overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem; border-radius: 6px; background: #0b0b10; }
+        .hq-scroll-page { width: 100%; height: auto; display: block; }
+
         .hq-controls {
             display: flex;
             align-items: center;
@@ -2407,13 +2410,33 @@
             if (modal) modal.classList.add("open");
         }
 
+        let hqScrollMode = false;
+        try { hqScrollMode = localStorage.getItem("wolf_hq_rolagem") === "1"; } catch (e) {}
+        function toggleHqScroll() {
+            hqScrollMode = !hqScrollMode;
+            try { localStorage.setItem("wolf_hq_rolagem", hqScrollMode ? "1" : "0"); } catch (e) {}
+            renderHqReader();
+        }
         function renderHqReader() {
             const body = document.getElementById("mediaModalBody");
             if (!body) return;
+            const modeBtn = `<button class="btn-secondary hq-mode-btn" onclick="toggleHqScroll()">${hqScrollMode ? "&#128214; Página a página" : "&#8597; Rolagem vertical"}</button>`;
+            if (hqScrollMode) {
+                const imgs = currentHqPages.map((u, k) => `<img class="hq-scroll-page" src="${esc(u)}" alt="Página ${k + 1} da HQ" loading="lazy" referrerpolicy="no-referrer">`).join("");
+                body.innerHTML = `
+                    <div class="hq-viewer">
+                        <div style="text-align:center; margin-bottom: 0.7rem;">${modeBtn}</div>
+                        <div class="hq-scroll-list">${imgs}</div>
+                        <p style="color: var(--text-secondary); text-align: center; margin-top: 0.5rem;">${esc(currentHqDescription)}</p>
+                    </div>
+                `;
+                return;
+            }
             const atStart = currentHqIndex === 0;
             const atEnd = currentHqIndex === currentHqPages.length - 1;
             body.innerHTML = `
                 <div class="hq-viewer">
+                    <div style="text-align:center; margin-bottom: 0.7rem;">${modeBtn}</div>
                     <img class="hq-page-display" src="${esc(currentHqPages[currentHqIndex])}" alt="Página ${currentHqIndex + 1} da HQ" referrerpolicy="no-referrer">
                     <div class="hq-controls">
                         <button class="btn-secondary" onclick="prevHqPage()" ${atStart ? 'disabled style="opacity:0.5; cursor:default"' : ''}>&larr; Anterior</button>
