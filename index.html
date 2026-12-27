@@ -531,6 +531,13 @@
             margin-bottom: 1.2rem;
         }
 
+        .yt-cover { position: absolute; inset: 0; z-index: 5; background: #000; display: flex; align-items: center; justify-content: center; }
+        .yt-cover[hidden] { display: none; }
+        .yt-cover button {
+            padding: 0.9rem 1.6rem; border: 2px solid var(--border-gold); background: var(--accent-red); color: #07070a;
+            font-weight: 800; letter-spacing: 0.5px; border-radius: 4px; cursor: pointer; font-size: 1rem;
+        }
+        html[data-theme="manga"] .yt-cover button { color: #fff; border-radius: 0; box-shadow: 5px 5px 0 #f1f1f1; }
         .player-wrapper iframe,
         .player-wrapper video {
             width: 100%;
@@ -1588,6 +1595,7 @@
         <nav>
             <button class="nav-btn active" data-tab="todos" onclick="switchTab('todos')">Início / Destaques</button>
             <button class="nav-btn" data-tab="Filmes" onclick="switchTab('Filmes')">Filmes</button>
+            <button class="nav-btn" data-tab="Vlogs" onclick="switchTab('Vlogs')">Vlogs</button>
             <button class="nav-btn" data-tab="HQs" onclick="switchTab('HQs')">HQs</button>
             <button class="nav-btn" data-tab="Animações" onclick="switchTab('Animações')">Animações</button>
             <button class="nav-btn" data-tab="Produtos" onclick="switchTab('Produtos')">Produtos</button>
@@ -1653,6 +1661,7 @@
             </div>
             <nav class="footer-links" aria-label="Links do rodapé">
                 <a href="#" onclick="switchTab('Filmes'); window.scrollTo({top:0,behavior:'smooth'}); return false;">Filmes</a>
+                <a href="#" onclick="switchTab('Vlogs'); window.scrollTo({top:0,behavior:'smooth'}); return false;">Vlogs</a>
                 <a href="#" onclick="switchTab('HQs'); window.scrollTo({top:0,behavior:'smooth'}); return false;">HQs</a>
                 <a href="#" onclick="switchTab('Animações'); window.scrollTo({top:0,behavior:'smooth'}); return false;">Animações</a>
                 <a href="#" onclick="switchTab('Produtos'); window.scrollTo({top:0,behavior:'smooth'}); return false;">Produtos</a>
@@ -1767,6 +1776,16 @@
                 url: "https://youtu.be/_db3SqSzCcY",
                 thumbnail: "https://img.youtube.com/vi/_db3SqSzCcY/hqdefault.jpg",
                 description: "Assista agora a esta produção da Wolf Studios.",
+                date: "2026"
+            },
+            {
+                id: "yt-IfqEp0-6epI",
+                title: "Quem sou eu e as HQs que estou criando | Wolf Studios Comics/(Wolf Studios Produções)",
+                category: "Vlogs",
+                sourceType: "youtube",
+                url: "https://youtu.be/IfqEp0-6epI",
+                thumbnail: "https://img.youtube.com/vi/IfqEp0-6epI/hqdefault.jpg",
+                description: "Assista ao vlog do estúdio.",
                 date: "2026"
             },
             {
@@ -1991,6 +2010,7 @@
             const titles = {
                 "todos": "Catálogo Completo",
                 "Filmes": "Filmes & Produções Live-Action",
+                "Vlogs": "Vlogs do Estúdio",
                 "HQs": "Histórias em Quadrinhos (WCU)",
                 "Animações": "Animações Originais",
                 "Produtos": "Produtos"
@@ -2062,7 +2082,7 @@
 
             if (total === 0) {
                 const msg = currentTab !== "todos" && !query
-                    ? (currentTab === "Produtos" ? "Nenhum produto por enquanto. Em breve, novidades!" : "Nenhuma produção nesta categoria ainda. Em breve, novidades!")
+                    ? (currentTab === "Produtos" ? "Nenhum produto por enquanto. Em breve, novidades!" : currentTab === "Vlogs" ? "Nenhum vlog por enquanto. Em breve, novidades!" : "Nenhuma produção nesta categoria ainda. Em breve, novidades!")
                     : "Nenhuma produção encontrada.";
                 grid.innerHTML = `<p style="color: var(--text-secondary); grid-column: 1/-1; text-align: center; padding: 3rem 0;">${msg}</p>`;
                 return;
@@ -2420,6 +2440,39 @@
             }
         }
 
+        // ---------- vídeo do YouTube "limpo": tampa o fim/pausa para não mostrar outros vídeos ----------
+        function setupCleanYouTube() {
+            const frame = document.getElementById("ytFrame");
+            const cover = document.getElementById("ytCover");
+            const btn = document.getElementById("ytCoverBtn");
+            if (!frame || !cover || !btn) return;
+            const send = function (func) {
+                try { frame.contentWindow.postMessage(JSON.stringify({ event: "command", func: func, args: [] }), "*"); } catch (e) {}
+            };
+            const listen = function () {
+                try { frame.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*"); } catch (e) {}
+            };
+            frame.addEventListener("load", function () { listen(); setTimeout(listen, 800); setTimeout(listen, 2500); });
+            let pauseTimer = null;
+            const onMsg = function (ev) {
+                if (!document.body.contains(frame)) { window.removeEventListener("message", onMsg); return; }
+                if (ev.source !== frame.contentWindow) return;
+                let d = ev.data;
+                if (typeof d === "string") { try { d = JSON.parse(d); } catch (e) { return; } }
+                if (!d) return;
+                let st = null;
+                if (d.event === "onStateChange") st = d.info;
+                else if (d.event === "infoDelivery" && d.info && typeof d.info.playerState === "number") st = d.info.playerState;
+                if (st === null) return;
+                clearTimeout(pauseTimer);
+                if (st === 0) cover.hidden = false;
+                else if (st === 2) pauseTimer = setTimeout(function () { cover.hidden = false; }, 700);
+                else if (st === 1 || st === 3) cover.hidden = true;
+            };
+            window.addEventListener("message", onMsg);
+            btn.onclick = function () { cover.hidden = true; send("playVideo"); };
+        }
+
         // ---------- leitura das HQs em tela cheia, sem sair do site ----------
         function setupHqFullscreen() {
             const stage = document.getElementById("hqStage");
@@ -2505,13 +2558,15 @@
                 }
             } else if (item.sourceType === "youtube") {
                 const ytId = extractYouTubeId(item.url);
-                const embedUrl = ytId ? `https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0` : rawUrl;
+                const embedUrl = ytId ? `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1&iv_load_policy=3&playsinline=1&fs=1&enablejsapi=1` : rawUrl;
                 body.innerHTML = `
-                    <div class="player-wrapper">
-                        <iframe src="${esc(embedUrl)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                    <div class="player-wrapper" id="ytWrap">
+                        <iframe id="ytFrame" src="${esc(embedUrl)}" title="Vídeo" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                        <div class="yt-cover" id="ytCover" hidden><button type="button" id="ytCoverBtn">&#9654; Continuar assistindo</button></div>
                     </div>
                     <p style="color: var(--text-secondary);">${desc}</p>
                 `;
+                setupCleanYouTube();
             } else if (item.sourceType === "gdrive") {
                 const embedUrl = convertDriveUrl(item.url);
                 body.innerHTML = `
@@ -2703,6 +2758,7 @@
                                 <label>Categoria</label>
                                 <select id="newItemCategory" class="form-control" onchange="toggleFormFields()">
                                     <option value="Filmes">Filmes</option>
+                                    <option value="Vlogs">Vlogs</option>
                                     <option value="HQs">HQs</option>
                                     <option value="Animações">Animações</option>
                                     <option value="Produtos">Produtos</option>
