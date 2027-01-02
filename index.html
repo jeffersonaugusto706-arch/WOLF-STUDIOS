@@ -103,6 +103,41 @@
             text-decoration: none;
         }
 
+
+        /* botão do uivo */
+        .uivo-btn {
+            position: fixed; left: 14px; bottom: 14px; z-index: 10000;
+            display: inline-flex; align-items: center; gap: 0.45rem;
+            padding: 0.55rem 0.95rem; border-radius: 999px;
+            border: 1px solid rgba(201, 206, 214, 0.45);
+            background: rgba(0, 0, 0, 0.78); color: #e4e7ec;
+            font-size: 0.78rem; letter-spacing: 0.5px; cursor: pointer;
+            backdrop-filter: blur(6px); transition: background 0.2s, color 0.2s;
+        }
+        .uivo-btn:hover { background: #dfe3e9; color: #07070a; }
+        .uivo-btn.tocando { animation: uivoPulso 1.2s ease-in-out infinite; }
+        @keyframes uivoPulso { 0%, 100% { box-shadow: 0 0 4px rgba(235, 240, 250, 0.2); } 50% { box-shadow: 0 0 18px rgba(235, 240, 250, 0.7); } }
+
+        /* extras: barra de progresso, voltar ao topo, compartilhar */
+        .scroll-bar { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 10002; background: linear-gradient(90deg, #8d939e, #ffffff, #c9ced6); box-shadow: 0 0 8px rgba(235, 240, 250, 0.7); pointer-events: none; }
+        .to-top {
+            position: fixed; right: 16px; bottom: 16px; z-index: 10000;
+            width: 44px; height: 44px; border-radius: 50%;
+            border: 1px solid rgba(201, 206, 214, 0.5); background: rgba(0, 0, 0, 0.78); color: #e4e7ec;
+            font-size: 1.15rem; cursor: pointer; backdrop-filter: blur(6px);
+            opacity: 0; transform: translateY(12px); pointer-events: none;
+            transition: opacity 0.25s, transform 0.25s, background 0.2s, color 0.2s;
+        }
+        .to-top.on { opacity: 1; transform: none; pointer-events: auto; }
+        .to-top:hover { background: #dfe3e9; color: #07070a; }
+        .share-row { display: flex; align-items: center; justify-content: center; gap: 0.8rem; padding: 0.2rem 0 0.4rem; }
+        .share-btn {
+            padding: 0.55rem 1.1rem; border-radius: 999px; cursor: pointer; font-size: 0.82rem; font-weight: 600; letter-spacing: 0.4px;
+            border: 1px solid rgba(201, 206, 214, 0.5); background: rgba(255, 255, 255, 0.06); color: var(--text-primary);
+            transition: background 0.2s, color 0.2s;
+        }
+        .share-btn:hover { background: #dfe3e9; color: #07070a; }
+        .share-msg { font-size: 0.8rem; color: var(--text-secondary); min-height: 1em; }
         .wolf-logo {
             width: 58px;
             height: 58px;
@@ -3058,6 +3093,203 @@
             setTimeout(function () { if (dot.parentNode) dot.parentNode.removeChild(dot); }, 700);
         }, { passive: true });
     }
+})();
+</script>
+<script>
+/* Uivo de lobo como tema de abertura (sintetizado aqui mesmo, sem arquivo de áudio) */
+(function () {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    var ctx = null, tocando = false, jaTocou = false;
+    var ligado = true;
+    try { ligado = localStorage.getItem("wolf_uivo") !== "off"; } catch (e) {}
+    try { jaTocou = sessionStorage.getItem("wolf_uivo_tocou") === "1"; } catch (e) {}
+
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "uivo-btn"; btn.id = "uivoBtn";
+    document.body.appendChild(btn);
+    function pintar() {
+        btn.innerHTML = (ligado ? "&#128058; Uivo: ligado" : "&#128263; Uivo: desligado");
+        btn.title = ligado ? "Clique para ouvir o uivo de novo (duplo clique desliga)" : "Clique para ligar o uivo";
+        btn.classList.toggle("tocando", tocando);
+    }
+
+    function reverb(c) {
+        var len = Math.floor(c.sampleRate * 2.6), buf = c.createBuffer(2, len, c.sampleRate);
+        for (var ch = 0; ch < 2; ch++) {
+            var d = buf.getChannelData(ch);
+            for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+        }
+        var cv = c.createConvolver(); cv.buffer = buf; return cv;
+    }
+
+    function uivar() {
+        if (!ctx || tocando) return;
+        tocando = true; pintar();
+        var t0 = ctx.currentTime + 0.05, dur = 5.2;
+        var master = ctx.createGain();
+        master.gain.setValueAtTime(0.0001, t0);
+        master.gain.exponentialRampToValueAtTime(0.75, t0 + 0.9);
+        master.gain.setValueAtTime(0.75, t0 + 3.4);
+        master.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        var comp = ctx.createDynamicsCompressor();
+        master.connect(comp); comp.connect(ctx.destination);
+        var rv = reverb(ctx), wet = ctx.createGain(); wet.gain.value = 0.38;
+        master.connect(rv); rv.connect(wet); wet.connect(comp);
+
+        // tom do uivo: sobe devagar, segura no alto, desce arrastando
+        var tempos = [0, 0.9, 1.9, 3.0, 4.0, 5.2];
+        var notas  = [310, 520, 690, 665, 500, 340];
+        function curva(base) {
+            var f = new Float32Array(120);
+            for (var i = 0; i < f.length; i++) {
+                var x = i / (f.length - 1) * dur, k = 0;
+                while (k < tempos.length - 2 && x > tempos[k + 1]) k++;
+                var u = (x - tempos[k]) / (tempos[k + 1] - tempos[k]);
+                u = Math.max(0, Math.min(1, u)); u = u * u * (3 - 2 * u);
+                f[i] = (notas[k] + (notas[k + 1] - notas[k]) * u) * base;
+            }
+            return f;
+        }
+        var formA = ctx.createBiquadFilter(); formA.type = "bandpass"; formA.frequency.value = 650; formA.Q.value = 4;
+        var formB = ctx.createBiquadFilter(); formB.type = "bandpass"; formB.frequency.value = 1150; formB.Q.value = 5;
+        var suave = ctx.createBiquadFilter(); suave.type = "lowpass"; suave.frequency.value = 3600;
+        var gA = ctx.createGain(); gA.gain.value = 1.0;
+        var gB = ctx.createGain(); gB.gain.value = 0.55;
+        var bruto = ctx.createGain(); bruto.gain.value = 0.22;
+        formA.connect(gA); formB.connect(gB); gA.connect(suave); gB.connect(suave); bruto.connect(suave);
+        suave.connect(master);
+
+        // vibrato cresce com o tempo
+        var lfo = ctx.createOscillator(); lfo.frequency.value = 5.4;
+        var lfoG = ctx.createGain(); lfoG.gain.setValueAtTime(0, t0); lfoG.gain.linearRampToValueAtTime(11, t0 + 2.2);
+        lfo.connect(lfoG);
+
+        var oscs = [["sawtooth", 1, -7, 0.5], ["sawtooth", 1.003, 7, 0.4], ["triangle", 0.5, 0, 0.35]];
+        oscs.forEach(function (o) {
+            var os = ctx.createOscillator(); os.type = o[0];
+            os.frequency.setValueCurveAtTime(curva(o[1]), t0, dur);
+            os.detune.value = o[2];
+            lfoG.connect(os.frequency);
+            var g = ctx.createGain(); g.gain.value = o[3];
+            os.connect(g); g.connect(formA); g.connect(formB); g.connect(bruto);
+            os.start(t0); os.stop(t0 + dur + 0.1);
+        });
+        lfo.start(t0); lfo.stop(t0 + dur + 0.1);
+
+        // sopro (ar) junto da voz
+        var nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), nd = nb.getChannelData(0);
+        for (var i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+        var ns = ctx.createBufferSource(); ns.buffer = nb; ns.loop = true;
+        var nf = ctx.createBiquadFilter(); nf.type = "bandpass"; nf.frequency.value = 2300; nf.Q.value = 0.9;
+        var ng = ctx.createGain(); ng.gain.value = 0.05;
+        ns.connect(nf); nf.connect(ng); ng.connect(master);
+        ns.start(t0); ns.stop(t0 + dur + 0.1);
+
+        setTimeout(function () { tocando = false; pintar(); }, (dur + 0.4) * 1000);
+    }
+
+    function garantir() {
+        if (!ctx) { try { ctx = new AC(); } catch (e) { return false; } }
+        return true;
+    }
+    function iniciar(viaGesto) {
+        if (!ligado || !garantir()) return;
+        ctx.resume().then(function () {
+            if (ctx.state === "running") { uivar(); }
+        }).catch(function () {});
+    }
+
+    // tenta tocar assim que o site abre; se o navegador bloquear, toca no primeiro toque/clique
+    var gestos = ["pointerup", "click", "touchend", "keydown"];
+    function primeiroGesto(ev) {
+        if (ev && ev.target && ev.target.id === "uivoBtn") return;
+        gestos.forEach(function (g) { document.removeEventListener(g, primeiroGesto, true); });
+        if (!jaTocou) { jaTocou = true; try { sessionStorage.setItem("wolf_uivo_tocou", "1"); } catch (e) {} iniciar(true); }
+    }
+    if (ligado && !jaTocou) {
+        if (garantir()) {
+            if (ctx.state === "running") { jaTocou = true; try { sessionStorage.setItem("wolf_uivo_tocou", "1"); } catch (e) {} uivar(); }
+            else {
+                ctx.resume().then(function () {
+                    if (ctx.state === "running" && !jaTocou) { jaTocou = true; try { sessionStorage.setItem("wolf_uivo_tocou", "1"); } catch (e) {} gestos.forEach(function (g) { document.removeEventListener(g, primeiroGesto, true); }); uivar(); }
+                }).catch(function () {});
+            }
+        }
+        gestos.forEach(function (g) { document.addEventListener(g, primeiroGesto, true); });
+    }
+
+    // botão: clique = ouvir/ligar; duplo clique = desligar
+    var clickT = null;
+    btn.addEventListener("click", function () {
+        if (clickT) {
+            clearTimeout(clickT); clickT = null;
+            ligado = false; try { localStorage.setItem("wolf_uivo", "off"); } catch (e) {}
+            pintar(); return;
+        }
+        clickT = setTimeout(function () {
+            clickT = null;
+            if (!ligado) { ligado = true; try { localStorage.setItem("wolf_uivo", "on"); } catch (e) {} pintar(); }
+            iniciar(true);
+        }, 260);
+    });
+    window.__uivar = function () { if (garantir()) { ctx.resume().then(uivar); } };
+    pintar();
+})();
+</script>
+<script>
+/* Extras: barra de progresso, voltar ao topo, link direto e botão de compartilhar */
+(function () {
+    var bar = document.createElement("div"); bar.className = "scroll-bar"; bar.setAttribute("aria-hidden", "true");
+    document.body.appendChild(bar);
+    var top = document.createElement("button"); top.type = "button"; top.className = "to-top"; top.id = "toTopBtn";
+    top.setAttribute("aria-label", "Voltar ao topo"); top.innerHTML = "&#8593;";
+    document.body.appendChild(top);
+    top.onclick = function () { window.scrollTo({ top: 0, behavior: "smooth" }); };
+    var ticking = false;
+    function atualizar() {
+        ticking = false;
+        var h = document.documentElement, max = h.scrollHeight - h.clientHeight, y = window.scrollY || h.scrollTop;
+        bar.style.width = (max > 0 ? Math.min(100, (y / max) * 100) : 0) + "%";
+        top.classList.toggle("on", y > 600);
+    }
+    window.addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(atualizar); } }, { passive: true });
+    atualizar();
+
+    function linkDaObra(id) {
+        var u = new URL(location.href); u.hash = ""; u.search = "?obra=" + encodeURIComponent(id); return u.toString();
+    }
+    function colocarCompartilhar(id) {
+        var box = document.getElementById("mediaSocial");
+        if (!box || !id) return;
+        box.innerHTML = '<div class="share-row"><button type="button" class="share-btn" id="shareBtn">&#128279; Compartilhar</button><span class="share-msg" id="shareMsg"></span></div>';
+        document.getElementById("shareBtn").onclick = function () {
+            var url = linkDaObra(id), msg = document.getElementById("shareMsg");
+            var titulo = (document.getElementById("mediaModalTitle") || {}).textContent || "Wolf Studios";
+            if (navigator.share) {
+                navigator.share({ title: titulo, url: url }).catch(function () {});
+                return;
+            }
+            var ok = function () { if (msg) { msg.textContent = "Link copiado!"; setTimeout(function () { msg.textContent = ""; }, 2500); } };
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok).catch(function () { if (msg) msg.textContent = url; });
+            else if (msg) msg.textContent = url;
+        };
+    }
+    var original = window.openMedia;
+    if (typeof original === "function") {
+        window.openMedia = function (id) {
+            var r = original.apply(this, arguments);
+            try { var m = document.getElementById("mediaModal"); if (m && m.classList.contains("open")) colocarCompartilhar(id); } catch (e) {}
+            return r;
+        };
+    }
+    // abre direto a obra do link (?obra=...)
+    window.addEventListener("load", function () {
+        try {
+            var id = new URLSearchParams(location.search).get("obra");
+            if (id) setTimeout(function () { window.openMedia(id); }, 500);
+        } catch (e) {}
+    });
 })();
 </script>
 </body>
